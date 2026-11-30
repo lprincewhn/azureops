@@ -4,6 +4,20 @@
 
 如果要采集全指标，Storage 可选择 `Microsoft.storage/storageaccounts:Metrics-Group-All` 的 DCR stream；**LB 和 Application Gateway 不在 Platform Metrics Export DCR 支持清单**，它们的全指标采集仍走 Metrics Batch API，而非改为 DCR。Batch 的“全指标”指每个资源的 metricDefinitions 中所有指标名，逐指标使用支持的主聚合与所有可用维度；不意味着强制采集每项指标的全部非主要聚合。完整导出会放大 Event Hubs 吞吐、Prometheus 序列数和按样本计费，激活 DCR 关联/Batch 任务前须估算实际维度基数并评估预算及 `MAX_SERIES`。
 
+## 架构图
+
+```mermaid
+flowchart LR
+    S["Storage 平台指标"] --> D["Platform Metrics Export DCR"] --> H["Event Hubs"]
+    L["LB / Application Gateway 平台指标"] --> B["Metrics Batch API<br/>Batch collector 标准化"] --> H
+    H --> E["可选路径一 · exporter<br/>消费事件并暴露 /metrics"] --> P["Prometheus 抓取<br/>Grafana 展示"]
+    H -.-> F["可选路径二 · 未来<br/>HTTP push 转发组件"] -.-> T["目标 HTTP endpoint"]
+    classDef future fill:#f3d9fa,stroke:#862e9c,stroke-dasharray:5 5
+    class F,T future
+```
+
+**可选路径从 Event Hubs 之后分叉**：路径一是当前实现的 exporter + Prometheus 拉取，路径二是尚未实现的 HTTP endpoint push。Platform Metrics Export DCR 是 Storage 的上游输入方式，**不是**“可选路径一”；LB / Application Gateway 由 Batch API 独立采集。虚线仅为规划：当前程序没有 Event Hubs → HTTP 推送组件，DCR 也不能按此图直接向任意 HTTP endpoint 推送。部署步骤只覆盖已实现的路径一；路径二须另行设计推送目的地、认证、重试/幂等、限流、数据契约与持久化后才可部署。
+
 ## 消息与语义
 
 每条指标记录是一个 JSON 对象，至少包含 `resourceId`、`metricName`、`unit`、`time`（带时区的 ISO 8601）、`timeGrain`、`dimension`（原始维度名值对象）和 `Average` / `Count` / `Maximum` / `Minimum` / `Total` 中一个或多个聚合值。一个 Event Hubs 消息可包含单个对象、对象数组，或多行以换行分隔的 JSON 对象（DCR 实际投递格式）；所有记录解析成功后才推进该消息的检查点。Batch 生成的记录额外携带 `schemaVersion: 1` 和 `queryWindow`；DCR 原始记录可以不含这两个字段。兼容官方 [Event Hubs 示例格式](https://learn.microsoft.com/en-us/azure/azure-monitor/data-collection/metrics-export-create#event-hubs)；真实记录的完整字段和维度仍须核对。
@@ -49,6 +63,19 @@ docker build -f Dockerfile.batch -t azure-metric-batch:local .
 ```
 
 无需 Azure 的端到端本地测试将合成的 DCR 格式事件与 Batch API 格式响应送入相同 `contract.samples` → `Store` → `/metrics` 路径；这**不代表**真实 Azure 链路验收。真实验收须在部署审批后核对两个来源的资源 ID、具体维度、聚合值和原始采集时间，并在 jump-server Prometheus 查询中核对标签、时间与缺口。
+
+## 部署步骤（已实现的 Event Hubs → exporter 路径）
+
+以下是**通用操作顺序，不是自动部署脚本**。先按下文“审批前检查与回滚”确定目标订阅、区域、单资源试点范围、成本警戒线、运行时和网络方案并取得批准；实际资源名称、地址及部署结果只记在项目描述中，不提交仓库。未批准时仅执行本地验证，不创建云资源或开启采集。
+
+1. **准备接收端与网络。** 在选定区域预建 Event Hubs namespace / Hub 与独立 consumer group、私有 Blob 容器（exporter 检查点和 Batch 水位分开）。确保 DCR、Hub 与被采集 Storage 处于同一区域，Batch 的目标资源和请求区域匹配；规划 VNet、私有端点、DNS、Container Apps 私有入口与 Prometheus 抓取网络。对 Hub 吞吐/留存、容器与指标量估价，并确认可回滚的资源边界。
+2. **准备最小权限身份。** Storage DCR 的托管身份授予目标 Hub 的 `Azure Event Hubs Data Sender`；exporter 身份授予该 Hub 的 `Azure Event Hubs Data Receiver` 和检查点 Blob 容器的 `Storage Blob Data Contributor`。仅启用 Batch 时，额外给 Batch 身份目标订阅的 `Monitoring Reader`、Hub 的 `Azure Event Hubs Data Sender` 与独立状态 Blob 容器的 `Storage Blob Data Contributor`。确认托管身份到 Hub、Blob 和 Metrics Batch API 的私有网络/DNS 可达；不要用仓库配置保存密钥或连接字符串。
+3. **构建并部署 exporter。** 用上面的 Docker 构建命令构建 `Dockerfile.exporter`，经授权的镜像仓库推送镜像；将其部署至**仅内网可达**的单副本 Container App（`minReplicas=maxReplicas=1`）。按下文“Exporter 配置”提供必填环境变量及托管身份，检查 `/health` 与 `/metrics`；只允许被授权的 Prometheus 抓取 `/metrics`，不开放无鉴权公网入口。配置 Hub 消费积压、应用健康和抓取离线告警。
+4. **先开启 Storage 单账户试点。** 创建 Platform Metrics Export DCR，选定支持的 Storage 指标 stream（全指标使用 `Microsoft.storage/storageaccounts:Metrics-Group-All`），指定同区域 Event Hubs 目的地与具备 Sender 权限的 DCR 托管身份；确认规则成功后**只关联一台获批准的 Storage Account**。观察 Hub 入站、exporter 健康与实际 `/metrics` 样本的 `resource_id`、维度、聚合及时间，再依据样本基数与地区费率评估是否扩大关联。不要把 LB / Application Gateway 关联到此 DCR。
+5. **需要 LB / Application Gateway 时单独启用 Batch。** 先核对目标资源的 `metricDefinitions`，依“Batch 采集器配置”为每个指标填写适用聚合、维度 wildcard / `top`、资源 ID、区域和**独立持久**状态 Blob；用 `Dockerfile.batch` 构建并部署无 ingress 的单副本 Container App。首次只批准一个有样本的目标，核对 Batch 请求/水位、Hub 入站及 exporter 的实际指标；针对 429/5xx、`top` 触顶、周期失败和容器重启配置告警。未获批准的目标和已停止的网关不启动或采集。
+6. **接入展示与验收。** 在可访问内网 endpoint 的 Prometheus 中新增 exporter `/metrics` 抓取任务，确认 `up == 1`、`azure_metric_stream_healthy == 1`，再检查 `azure_platform_metric` 的资源、指标及维度；稀疏流量时允许业务序列自然过期，不能以空图判定必然故障。用下文“Grafana 仪表盘”的模板渲染并部署到现有数据源，核对面板查询与真实样本。记录实际费用、序列数和告警结果；未获新范围/费用批准，不扩大采集。
+
+若试点不通过，先停止 Batch / 撤销 Storage DCR 关联，再停止相应的抓取与 exporter，最后按事先批准的范围撤除专用资源和角色；保留需审计的检查点与历史数据，勿删除共享 Hub、VNet 或既有仪表盘。**未来 HTTP push 路径不在这些步骤内**，不能用修改 exporter 环境变量代替实现。
 
 ## Grafana 仪表盘
 
@@ -124,6 +151,6 @@ App Gateway 需另配 `Microsoft.Network/applicationGateways` 资源和对应 me
 
 ## 审批前检查与回滚
 
-仓库只提供通用软件，不执行 Azure 或 jump-server 的写操作。变更前在议题明确目标订阅、选定 Storage Account / 地区、同区域 DCR 与 Event Hubs、DCR 系统身份 Sender、exporter Receiver / Blob 检查点权限、Batch 身份订阅级 Monitoring Reader 与 Sender、镜像仓库/Container App 网络、运行规格、Event Hubs 吞吐与保留期、指标及维度、费用估算、抓取目标和告警，然后取得成员明确批准。DCR、Event Hubs 和被监测资源必须同一区域；LB / Application Gateway 当前不在 DCR 支持列表。真实环境清单只保存在 **AzureOps 项目描述的 Markdown**，不进代码仓库。回滚顺序：停 Batch 采集与 Prometheus job、移除 DCR 关联/规则、停 Container App、撤销专用角色授权；检查点与 Event Hubs 留存由审批后的数据保留策略处理，不盲目删除。
+仓库只提供通用软件，不执行 Azure 或 jump-server 的写操作。变更前在议题明确目标订阅、选定 Storage Account / 地区、同区域 DCR 与 Event Hubs、DCR 托管身份 Sender、exporter Receiver / Blob 检查点权限、Batch 身份订阅级 Monitoring Reader 与 Sender、镜像仓库/Container App 网络、运行规格、Event Hubs 吞吐与保留期、指标及维度、费用估算、抓取目标和告警，然后取得成员明确批准。Storage 的 DCR、Event Hubs 和被监测资源必须同一区域；LB / Application Gateway 当前不在 DCR 支持列表。真实环境清单只保存在 **AzureOps 项目描述的 Markdown**，不进代码仓库。回滚顺序：停 Batch 采集、移除 DCR 关联/规则与相应 Prometheus job、停专用 Container App、撤销专用角色授权；检查点与 Event Hubs 留存由审批后的数据保留策略处理，不盲目删除。
 
 参考：[Platform Metrics Export](https://learn.microsoft.com/en-us/azure/azure-monitor/data-collection/metrics-export-create)、[支持资源与区域](https://learn.microsoft.com/en-us/azure/azure-monitor/data-collection/metrics-export-reference)、[Metrics Batch API](https://learn.microsoft.com/en-us/rest/api/monitor/metrics-batch/batch?view=rest-monitor-2023-10-01)。
