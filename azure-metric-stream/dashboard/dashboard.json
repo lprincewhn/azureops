@@ -28,7 +28,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${storage_resource:regex}\",metric_name=\"Availability\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=\"Availability\"}",
           "legendFormat": "{{resource_id}} · {{dimension_apiname}} · {{dimension_geotype}} · {{dimension_authentication}}",
           "refId": "A"
         }
@@ -63,7 +63,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${storage_resource:regex}\",metric_name=\"Transactions\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=\"Transactions\"}",
           "legendFormat": "{{resource_id}} · {{dimension_apiname}} · {{dimension_responsetype}} · {{dimension_transactiontype}} · {{dimension_geotype}} · {{dimension_authentication}}",
           "refId": "A"
         }
@@ -98,7 +98,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${storage_resource:regex}\",metric_name=~\"Ingress|Egress\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=~\"Ingress|Egress\"}",
           "legendFormat": "{{resource_id}} · {{metric_name}} · {{dimension_apiname}} · {{dimension_geotype}} · {{dimension_authentication}}",
           "refId": "A"
         }
@@ -133,7 +133,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${storage_resource:regex}\",metric_name=~\"SuccessServerLatency|SuccessE2ELatency\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=~\"SuccessServerLatency|SuccessE2ELatency\"}",
           "legendFormat": "{{resource_id}} · {{metric_name}} · {{dimension_apiname}} · {{dimension_geotype}} · {{dimension_authentication}}",
           "refId": "A"
         }
@@ -168,7 +168,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${storage_resource:regex}\",metric_name=\"UsedCapacity\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=\"UsedCapacity\"}",
           "legendFormat": "{{resource_id}} · {{metric_name}}",
           "refId": "A"
         }
@@ -203,7 +203,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${storage_resource:regex}\",metric_name=\"ReplicationLagSeconds\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=\"ReplicationLagSeconds\"}",
           "legendFormat": "{{resource_id}} · {{metric_name}}",
           "refId": "A"
         }
@@ -238,7 +238,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${storage_resource:regex}\",metric_name=\"MigrationProgress\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=\"MigrationProgress\"}",
           "legendFormat": "{{resource_id}} · {{metric_name}}",
           "refId": "A"
         }
@@ -273,7 +273,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${lb_resource:regex}\",metric_name=~\"VipAvailability|DipAvailability\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${lb_resource:regex}`,metric_name=~\"VipAvailability|DipAvailability\"}",
           "legendFormat": "{{resource_id}} · {{metric_name}} · {{dimension_frontendipaddress}}:{{dimension_frontendport}} · {{dimension_backendipaddress}}:{{dimension_backendport}} · {{dimension_protocoltype}}",
           "refId": "A"
         }
@@ -308,7 +308,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${lb_resource:regex}\",metric_name=\"ByteCount\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${lb_resource:regex}`,metric_name=\"ByteCount\"}",
           "legendFormat": "{{resource_id}} · {{dimension_direction}} · {{dimension_protocol}} · {{dimension_frontendipaddress}}:{{dimension_frontendport}}",
           "refId": "A"
         }
@@ -343,7 +343,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${lb_resource:regex}\",metric_name=~\"PacketCount|SYNCount\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${lb_resource:regex}`,metric_name=~\"PacketCount|SYNCount\"}",
           "legendFormat": "{{resource_id}} · {{metric_name}} · {{dimension_direction}} · {{dimension_protocol}} · {{dimension_frontendipaddress}}:{{dimension_frontendport}}",
           "refId": "A"
         }
@@ -378,7 +378,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${lb_resource:regex}\",metric_name=\"SnatConnectionCount\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${lb_resource:regex}`,metric_name=\"SnatConnectionCount\"}",
           "legendFormat": "{{resource_id}} · {{dimension_connectionstate}} · {{dimension_frontendipaddress}} · {{dimension_backendipaddress}}",
           "refId": "A"
         }
@@ -413,7 +413,7 @@
       },
       "targets": [
         {
-          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"${lb_resource:regex}\",metric_name=~\"AllocatedSnatPorts|UsedSnatPorts\"}",
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${lb_resource:regex}`,metric_name=~\"AllocatedSnatPorts|UsedSnatPorts\"}",
           "legendFormat": "{{resource_id}} · {{metric_name}} · {{dimension_protocoltype}} · {{dimension_frontendipaddress}} · {{dimension_backendipaddress}}",
           "refId": "A"
         }

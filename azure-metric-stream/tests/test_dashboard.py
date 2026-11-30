@@ -28,7 +28,8 @@ class DashboardTest(unittest.TestCase):
         for panel in template["panels"][:12]:
             expression = panel["targets"][0]["expr"]
             selection = "storage_resource" if panel["title"].startswith("Storage") else "lb_resource"
-            self.assertIn(f'resource_id=~"${{{selection}:regex}}"', expression)
+            self.assertIn(f"resource_id=~`${{{selection}:regex}}`", expression)
+            self.assertNotIn(f'resource_id=~"${{{selection}:regex}}"', expression)
             self.assertTrue(panel["targets"][0]["legendFormat"].startswith("{{resource_id}} · "))
             self.assertNotIn("rate(", expression)
         for panel in template["panels"][12:]:

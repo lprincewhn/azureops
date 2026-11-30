@@ -54,6 +54,8 @@ docker build -f Dockerfile.batch -t azure-metric-batch:local .
 
 `dashboard/dashboard.json` 是按指标语义分组的 Grafana 仪表盘模板：Storage、LB 与消费者健康共 15 个面板。Storage Account 和 Load Balancer 各有独立的资源选择器，支持多选；面板图例包含完整 `resource_id`，以区分同一指标的不同资源及维度。只有 Prometheus **已有样本**的资源才会进入选择器；这是展示行为，不会自动扩大 DCR 关联或 Batch 采集范围。无样本时面板保持空白，区间 `Total` 不使用 `rate()`。
 
+业务面板的 `resource_id=~` 使用 PromQL **反引号原始字符串**承接 Grafana 的 `${变量:regex}`：选择器会将资源 ID 的连字符转义为 `\-`，双引号 PromQL 字符串把它当作无效转义并返回 `bad_data`；原始字符串保留反斜杠供正则解析，单选和多选都适用。修改变量表达式时不要换回双引号。
+
 模板不存放实际资源 ID、Grafana 实例、数据源 UID 或凭据。部署时从项目的环境记录读取实际值，先读取线上仪表盘版本并确认无他人并发改动；渲染后的文件只作为本地临时部署工件，不提交仓库：
 
 ```bash
