@@ -50,6 +50,28 @@ docker build -f Dockerfile.batch -t azure-metric-batch:local .
 
 无需 Azure 的端到端本地测试将合成的 DCR 格式事件与 Batch API 格式响应送入相同 `contract.samples` → `Store` → `/metrics` 路径；这**不代表**真实 Azure 链路验收。真实验收须在部署审批后核对两个来源的资源 ID、具体维度、聚合值和原始采集时间，并在 jump-server Prometheus 查询中核对标签、时间与缺口。
 
+## Grafana 仪表盘
+
+`dashboard/dashboard.json` 是按指标语义分组的 Grafana 仪表盘模板：Storage、LB 与消费者健康共 15 个面板。Storage Account 和 Load Balancer 各有独立的资源选择器，支持多选；面板图例包含完整 `resource_id`，以区分同一指标的不同资源及维度。只有 Prometheus **已有样本**的资源才会进入选择器；这是展示行为，不会自动扩大 DCR 关联或 Batch 采集范围。无样本时面板保持空白，区间 `Total` 不使用 `rate()`。
+
+业务面板的 `resource_id=~` 使用 PromQL **反引号原始字符串**承接 Grafana 的 `${变量:regex}`：选择器会将资源 ID 的连字符转义为 `\-`，双引号 PromQL 字符串把它当作无效转义并返回 `bad_data`；原始字符串保留反斜杠供正则解析，单选和多选都适用。修改变量表达式时不要换回双引号。
+
+模板不存放实际资源 ID、Grafana 实例、数据源 UID 或凭据。部署时从项目的环境记录读取实际值，先读取线上仪表盘版本并确认无他人并发改动；渲染后的文件只作为本地临时部署工件，不提交仓库：
+
+```bash
+python3 dashboard/render.py \
+  --uid "<existing-dashboard-uid>" \
+  --datasource-uid "<prometheus-datasource-uid>" \
+  --storage-resource "/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Storage/storageAccounts/<account>" \
+  --lb-resource "/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Network/loadBalancers/<lb>" \
+  --version "<current-dashboard-version-plus-one>" \
+  --output ./dashboard-rendered.json
+az grafana dashboard update --subscription "<subscription-id>" -g "<grafana-resource-group>" \
+  -n "<grafana-name>" --definition @dashboard-rendered.json --overwrite true
+```
+
+部署后重新读取仪表盘确认版本、资源选择器和查询，并删除临时渲染文件。更换环境只需传递不同的资源 ID / 数据源 UID；修改面板应先更新仓库模板和相关验证，再部署，避免线上配置与仓库漂移。
+
 ## Exporter 配置
 
 `EVENTHUB_NAMESPACE`（完整 `<namespace>.servicebus.windows.net`）、`EVENTHUB_NAME`、`EVENTHUB_CONSUMER_GROUP`（独立）、`CHECKPOINT_STORAGE_ACCOUNT`、`CHECKPOINT_CONTAINER` 为必填；可选 `PORT=8000`、`SERIES_TTL_SECONDS=900`、`MAX_SERIES=10000`。通过 `DefaultAzureCredential` 使用 Container App 托管身份；读取身份需要 Hub 范围 `Azure Event Hubs Data Receiver` 与检查点 Blob 容器范围 `Storage Blob Data Contributor`。检查点容器须先创建且允许该身份访问。认证与网络错误由 SDK 报错；处理失败时 `/health` 返回 503、`azure_metric_stream_healthy` 变 0，错误事件不提交 checkpoint。告警至少覆盖健康、`azure_metric_stream_last_event_timestamp_seconds` 与 Event Hubs 消费积压。

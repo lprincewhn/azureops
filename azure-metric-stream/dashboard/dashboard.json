@@ -1,0 +1,591 @@
+{
+  "id": null,
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "按原始维度展示 Availability；仅有源端样本时才会出现序列。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 6,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=\"Availability\"}",
+          "legendFormat": "{{resource_id}} · {{dimension_apiname}} · {{dimension_geotype}} · {{dimension_authentication}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Storage · 可用性",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "Total 是每个 PT1M 采样区间的交易数，不是累计 Counter；不使用 rate()。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 7,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=\"Transactions\"}",
+          "legendFormat": "{{resource_id}} · {{dimension_apiname}} · {{dimension_responsetype}} · {{dimension_transactiontype}} · {{dimension_geotype}} · {{dimension_authentication}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Storage · 交易次数",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "Ingress / Egress 为各采样区间内字节数，按源维度原样展示，不推断为每秒速率。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "id": 8,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=~\"Ingress|Egress\"}",
+          "legendFormat": "{{resource_id}} · {{metric_name}} · {{dimension_apiname}} · {{dimension_geotype}} · {{dimension_authentication}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Storage · 流入 / 流出字节",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "服务器与端到端成功请求延迟，单位毫秒；只展示实际导出的样本。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "id": 9,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=~\"SuccessServerLatency|SuccessE2ELatency\"}",
+          "legendFormat": "{{resource_id}} · {{metric_name}} · {{dimension_apiname}} · {{dimension_geotype}} · {{dimension_authentication}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Storage · 成功请求延迟",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "已用容量由源端按自身频率发布；暂无样本时面板为空。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 18
+      },
+      "id": 10,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=\"UsedCapacity\"}",
+          "legendFormat": "{{resource_id}} · {{metric_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Storage · 已用容量",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "复制滞后以秒计；未启用相关复制能力或暂无样本时为空。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 18
+      },
+      "id": 11,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=\"ReplicationLagSeconds\"}",
+          "legendFormat": "{{resource_id}} · {{metric_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Storage · 复制滞后",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "仅当源端发布迁移进度时显示，不填充缺失数据。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 27
+      },
+      "id": 12,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${storage_resource:regex}`,metric_name=\"MigrationProgress\"}",
+          "legendFormat": "{{resource_id}} · {{metric_name}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Storage · 迁移进度",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "分别显示前端 VIP 与后端 DIP 探测值；Azure 定义单位为 Count，不擅自按百分比换算。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 27
+      },
+      "id": 13,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${lb_resource:regex}`,metric_name=~\"VipAvailability|DipAvailability\"}",
+          "legendFormat": "{{resource_id}} · {{metric_name}} · {{dimension_frontendipaddress}}:{{dimension_frontendport}} · {{dimension_backendipaddress}}:{{dimension_backendport}} · {{dimension_protocoltype}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Standard LB · 前端 / 后端可用性",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "Total 为每个 PT1M 区间内的字节数；不是累计 Counter，也不是字节/秒。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 36
+      },
+      "id": 14,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${lb_resource:regex}`,metric_name=\"ByteCount\"}",
+          "legendFormat": "{{resource_id}} · {{dimension_direction}} · {{dimension_protocol}} · {{dimension_frontendipaddress}}:{{dimension_frontendport}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Standard LB · 传输字节",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "按区间展示数据包数和 SYN 数；两项均为 Count，不使用 rate()。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 36
+      },
+      "id": 15,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${lb_resource:regex}`,metric_name=~\"PacketCount|SYNCount\"}",
+          "legendFormat": "{{resource_id}} · {{metric_name}} · {{dimension_direction}} · {{dimension_protocol}} · {{dimension_frontendipaddress}}:{{dimension_frontendport}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Standard LB · 数据包 / SYN",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "SNAT 连接状态；源端无样本时保持空白，不删除查询。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 45
+      },
+      "id": 16,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${lb_resource:regex}`,metric_name=\"SnatConnectionCount\"}",
+          "legendFormat": "{{resource_id}} · {{dimension_connectionstate}} · {{dimension_frontendipaddress}} · {{dimension_backendipaddress}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Standard LB · SNAT 连接",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "description": "已分配与使用的 SNAT 端口数；源端无样本时保持空白。",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 45
+      },
+      "id": 17,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_platform_metric{job=\"azure-metric-stream\",resource_id=~`${lb_resource:regex}`,metric_name=~\"AllocatedSnatPorts|UsedSnatPorts\"}",
+          "legendFormat": "{{resource_id}} · {{metric_name}} · {{dimension_protocoltype}} · {{dimension_frontendipaddress}} · {{dimension_backendipaddress}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Standard LB · SNAT 端口配额 / 占用",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 54
+      },
+      "id": 2,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_metric_stream_series{job=\"azure-metric-stream\"}",
+          "legendFormat": "{{metric_name}} · {{aggregation}} · {{dimension_apiname}}",
+          "refId": "A"
+        }
+      ],
+      "title": "链路健康 · exporter 序列数",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 54
+      },
+      "id": 3,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "azure_metric_stream_healthy{job=\"azure-metric-stream\"}",
+          "legendFormat": "{{metric_name}} · {{aggregation}} · {{dimension_apiname}}",
+          "refId": "A"
+        }
+      ],
+      "title": "链路健康 · 消费者健康",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROMETHEUS_UID__"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 63
+      },
+      "id": 4,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "expr": "time() - azure_metric_stream_last_event_timestamp_seconds{job=\"azure-metric-stream\"}",
+          "legendFormat": "{{metric_name}} · {{aggregation}} · {{dimension_apiname}}",
+          "refId": "A"
+        }
+      ],
+      "title": "链路健康 · 距上次接收事件",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "AzureOps",
+    "SVHWB-1189"
+  ],
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "utc",
+  "title": "Azure Metric Stream - SVHWB-1189",
+  "uid": "__DASHBOARD_UID__",
+  "version": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "storage_resource",
+        "label": "Storage Account",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "__PROMETHEUS_UID__"
+        },
+        "definition": "label_values(azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"(?i).*/providers/Microsoft.Storage/storageAccounts/[^/]+$\"},resource_id)",
+        "query": {
+          "query": "label_values(azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"(?i).*/providers/Microsoft.Storage/storageAccounts/[^/]+$\"},resource_id)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": false,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      },
+      {
+        "name": "lb_resource",
+        "label": "Load Balancer",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "__PROMETHEUS_UID__"
+        },
+        "definition": "label_values(azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"(?i).*/providers/Microsoft.Network/loadBalancers/[^/]+$\"},resource_id)",
+        "query": {
+          "query": "label_values(azure_platform_metric{job=\"azure-metric-stream\",resource_id=~\"(?i).*/providers/Microsoft.Network/loadBalancers/[^/]+$\"},resource_id)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": false,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      }
+    ]
+  }
+}
