@@ -106,8 +106,11 @@ export PATH="$tmp:$PATH" MOCK_CREATE_ARGS="$tmp/create-args"
 
 printf '6\nexample-deploy\nyes\n' |
   bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q '本次可选容量最大值：6' "$tmp/out"
-grep -q '预计部署限制：6000 TPM、6 RPM' "$tmp/out"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM、1 RPM）' "$tmp/out"
+! grep -q '剩余配额与 SKU 上限取最小值\|预计部署限制' "$tmp/out"
+max_line=$(grep -n '本次可选容量最大值' "$tmp/out" | head -1)
+prompt_line=$(grep -n '分配容量 (2-6)' "$tmp/out" | head -1)
+(( ${max_line%%:*} < ${prompt_line%%:*} ))
 ! grep -q 'maxCapacity\|capacity.maximum\|剩余配额：' "$tmp/out"
 grep -q '内容筛选策略：Microsoft.Default（自动选中）' "$tmp/out"
 grep -q '已核对部署 example-deploy 关联内容筛选策略 Microsoft.Default' "$tmp/out"
@@ -170,7 +173,7 @@ printf '2\nexample-deploy\nyes\n' |
     QUOTA_LABEL='Requests Per Minute - GPT 2.6 Flare Image Generation' \
     RATE_LIMITS='[{"count":1,"renewalPeriod":60}]' \
     bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q '预计部署请求限制：2 RPM；TPM：该配额不提供映射' "$tmp/out"
+grep -q '本次可选容量最大值：2（每 1 单位额度约为 1 RPM；TPM 无可用映射）' "$tmp/out"
 jq -e '.sku.capacity == 2 and .properties.model.name == "gpt-image-2.6-flare"' \
   "$MOCK_CREATE_ARGS.body" >/dev/null
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
@@ -178,29 +181,29 @@ rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 printf '6\nexample-deploy\nyes\n' |
   RATE_LIMITS='[{"count":1,"renewalPeriod":10},{"count":1000,"renewalPeriod":60}]' \
     bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q '预计部署限制：6000 TPM、36 RPM（目录按每 10 秒 6 次请求计' "$tmp/out"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM、6 RPM；按每 10 秒 1 次请求限制）' "$tmp/out"
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 
 printf '6\nexample-deploy\nyes\n' |
   RATE_LIMITS='[{"count":10,"renewalPeriod":60},{"count":1000,"renewalPeriod":60}]' \
     bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q '预计部署限制：6000 TPM、60 RPM' "$tmp/out"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM、10 RPM）' "$tmp/out"
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 
 printf '6\nexample-deploy\nyes\n' |
   RATE_LIMITS='null' bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q '预计部署限制：6000 TPM；RPM：模型目录未提供可唯一识别的请求速率' "$tmp/out"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM；RPM 无法从模型目录可靠换算）' "$tmp/out"
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 
 printf '6\nexample-deploy\nyes\n' |
   RATE_LIMITS='[{"count":2,"renewalPeriod":60},{"count":3,"renewalPeriod":60},{"count":1000,"renewalPeriod":60}]' \
     bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q 'RPM：模型目录未提供可唯一识别的请求速率' "$tmp/out"
+grep -q 'RPM 无法从模型目录可靠换算' "$tmp/out"
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 
 printf '6\nexample-deploy\nyes\n' |
   QUOTA_LABEL='Unknown quota units' bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q '无法从配额名称确定容量单位，TPM/RPM 不换算' "$tmp/out"
+grep -q '本次可选容量最大值：6（额度单位与 TPM/RPM 的映射未知' "$tmp/out"
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 
 printf '1\n6\nexample-deploy\nyes\n' |
