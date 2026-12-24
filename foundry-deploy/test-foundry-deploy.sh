@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap 'result=$?; if (( result != 0 )); then for file in "$tmp/out" "$tmp/err"; do if [[ -f $file ]]; then cat "$file" >&2; fi; done; fi; rm -rf "$tmp"' EXIT
 
 cat >"$tmp/az" <<'MOCK'
 #!/usr/bin/env bash
@@ -64,15 +64,24 @@ case "$*" in
   *"account list-models "*)
     extra_model=''
     if [[ ${MULTI_MODEL:-} == 1 ]]; then
-      extra_model='{"name":"zzz","version":"2026-01","format":"OpenAI","skus":[{"name":"GlobalStandard","usageName":"example.global"}]},'
+      extra_model='{"name":"zzz","version":"2026-01","format":"OpenAI","skus":[{"name":"GlobalStandard","usageName":"example.global"}]}'
     fi
-    printf '[%s{"name":"%s","version":"2026-01","format":"%s",%s"skus":[{"name":"GlobalStandard","usageName":"example.global","capacity":{"minimum":2,"maximum":%s,"step":%s}}]}]\n' \
-      "$extra_model" "${MODEL_NAME:-example}" "${MODEL_FORMAT:-OpenAI}" "${MODEL_MAX:+\"maxCapacity\":$MODEL_MAX,}" "${SKU_MAX:-12}" "${SKU_STEP:-2}" ;;
+    default_limits='[{"count":1,"renewalPeriod":60},{"count":1000,"renewalPeriod":60}]'
+    jq -cn --argjson extra "[$extra_model]" --arg name "${MODEL_NAME:-example}" \
+      --arg format "${MODEL_FORMAT:-OpenAI}" --argjson maximum "${SKU_MAX:-12}" \
+      --argjson step "${SKU_STEP:-2}" \
+      --argjson limits "${RATE_LIMITS:-$default_limits}" \
+      '$extra + [{name:$name,version:"2026-01",format:$format,
+        skus:[{name:"GlobalStandard",usageName:"example.global",
+          rateLimits:$limits,capacity:{minimum:2,maximum:$maximum,step:$step}}]}]' ;;
   *"usage list "*)
     if [[ ${NO_QUOTA:-} == 1 ]]; then
       printf '[]\n'
     else
-      printf '[{"name":{"value":"example.global"},"currentValue":%s,"limit":%s,"unit":"Count"}]\n' "${QUOTA_USED:-3}" "${QUOTA_LIMIT:-10}"
+      jq -cn --arg label "${QUOTA_LABEL:-One Thousand Tokens Per Minute - example}" \
+        --argjson used "${QUOTA_USED:-3}" --argjson limit "${QUOTA_LIMIT:-10}" \
+        '[{name:{value:"example.global",localizedValue:$label},
+          currentValue:$used,limit:$limit,unit:"Count"}]'
     fi ;;
   *"deployment list "*)
     printf '[{"name":"taken"},{"name":"%s"}]\n' "${EXISTING_NAME:-taken}" ;;
@@ -97,7 +106,11 @@ export PATH="$tmp:$PATH" MOCK_CREATE_ARGS="$tmp/create-args"
 
 printf '6\nexample-deploy\nyes\n' |
   bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q '本次可选容量最大值：6' "$tmp/out"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM、1 RPM）' "$tmp/out"
+! grep -q '剩余配额与 SKU 上限取最小值\|预计部署限制' "$tmp/out"
+max_line=$(grep -n '本次可选容量最大值' "$tmp/out" | head -1)
+prompt_line=$(grep -n '分配容量 (2-6)' "$tmp/out" | head -1)
+(( ${max_line%%:*} < ${prompt_line%%:*} ))
 ! grep -q 'maxCapacity\|capacity.maximum\|剩余配额：' "$tmp/out"
 grep -q '内容筛选策略：Microsoft.Default（自动选中）' "$tmp/out"
 grep -q '已核对部署 example-deploy 关联内容筛选策略 Microsoft.Default' "$tmp/out"
@@ -153,6 +166,48 @@ printf 'example-deploy\nyes\n' |
   QUOTA_USED=8 bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
 grep -q '分配容量：2（自动选中）' "$tmp/out"
 jq -e '.sku.capacity == 2' "$MOCK_CREATE_ARGS.body" >/dev/null
+rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
+
+printf '2\nexample-deploy\nyes\n' |
+  MODEL_NAME=gpt-image-2.6-flare SKU_STEP=1 QUOTA_LIMIT=4 QUOTA_USED=2 \
+    QUOTA_LABEL='Requests Per Minute - GPT 2.6 Flare Image Generation' \
+    RATE_LIMITS='[{"count":1,"renewalPeriod":60}]' \
+    bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
+grep -q '本次可选容量最大值：2（每 1 单位额度约为 1 RPM）' "$tmp/out"
+! grep -q 'TPM 无可用映射' "$tmp/out"
+jq -e '.sku.capacity == 2 and .properties.model.name == "gpt-image-2.6-flare"' \
+  "$MOCK_CREATE_ARGS.body" >/dev/null
+rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
+
+printf '6\nexample-deploy\nyes\n' |
+  RATE_LIMITS='[{"count":1,"renewalPeriod":10},{"count":1000,"renewalPeriod":60}]' \
+    bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM、6 RPM；按每 10 秒 1 次请求限制）' "$tmp/out"
+rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
+
+printf '6\nexample-deploy\nyes\n' |
+  RATE_LIMITS='[{"count":10,"renewalPeriod":60},{"count":1000,"renewalPeriod":60}]' \
+    bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM、10 RPM）' "$tmp/out"
+rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
+
+printf '6\nexample-deploy\nyes\n' |
+  RATE_LIMITS='null' bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM）' "$tmp/out"
+! grep -q 'RPM 无法从模型目录可靠换算' "$tmp/out"
+rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
+
+printf '6\nexample-deploy\nyes\n' |
+  RATE_LIMITS='[{"count":2,"renewalPeriod":60},{"count":3,"renewalPeriod":60},{"count":1000,"renewalPeriod":60}]' \
+    bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM）' "$tmp/out"
+! grep -q 'RPM 无法从模型目录可靠换算' "$tmp/out"
+rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
+
+printf '6\nexample-deploy\nyes\n' |
+  QUOTA_LABEL='Unknown quota units' bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
+grep -qx '本次可选容量最大值：6' "$tmp/out"
+! grep -q '映射未知' "$tmp/out"
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 
 printf '1\n6\nexample-deploy\nyes\n' |
