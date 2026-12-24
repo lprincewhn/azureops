@@ -150,6 +150,31 @@ else
   done
 fi
 
+rate_summary=$(jq -rn --argjson quota "$quota" --argjson sku "$sku_data" --argjson capacity "$capacity" '
+  ($quota.name.localizedValue // "" | ascii_downcase) as $label |
+  ($sku.rateLimits // []) as $limits |
+  if ($label | contains("requests per minute")) then
+    "预计部署请求限制：\($capacity) RPM；TPM：该配额不提供映射。"
+  elif ($label | contains("one thousand tokens per minute") or contains("tokens per minute (thousands)")) then
+    ([ $limits[] | select(.count == 1000 and .renewalPeriod == 60) ] | length) as $token_limits |
+    ([ $limits[] | select((.count | type) == "number" and .count > 0
+      and (.renewalPeriod == 10 or .renewalPeriod == 60)
+      and (.count != 1000 or .renewalPeriod != 60)) ]) as $request_limits |
+    if $token_limits == 1 and ($request_limits | length) == 1 then
+      ($request_limits[0]) as $request |
+      "预计部署限制：\($capacity * 1000) TPM、\($capacity * $request.count * 60 / $request.renewalPeriod) RPM" +
+      (if $request.renewalPeriod == 10 then
+        "（目录按每 10 秒 \($capacity * $request.count) 次请求计，不能集中突发）"
+       else "" end) + "。"
+    else
+      "预计部署限制：\($capacity * 1000) TPM；RPM：模型目录未提供可唯一识别的请求速率，无法换算。"
+    end
+  else
+    "无法从配额名称确定容量单位，TPM/RPM 不换算；请核对模型与 SKU 的官方限流信息。"
+  end
+') || die "无法解析模型限流信息"
+printf '%s\n' "$rate_summary"
+
 existing=$(az cognitiveservices account deployment list -g "$rg" -n "$account" --subscription "$subscription" -o json) ||
   die "无法检查现有部署"
 while true; do
