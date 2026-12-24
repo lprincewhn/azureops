@@ -173,7 +173,8 @@ printf '2\nexample-deploy\nyes\n' |
     QUOTA_LABEL='Requests Per Minute - GPT 2.6 Flare Image Generation' \
     RATE_LIMITS='[{"count":1,"renewalPeriod":60}]' \
     bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q '本次可选容量最大值：2（每 1 单位额度约为 1 RPM；TPM 无可用映射）' "$tmp/out"
+grep -q '本次可选容量最大值：2（每 1 单位额度约为 1 RPM）' "$tmp/out"
+! grep -q 'TPM 无可用映射' "$tmp/out"
 jq -e '.sku.capacity == 2 and .properties.model.name == "gpt-image-2.6-flare"' \
   "$MOCK_CREATE_ARGS.body" >/dev/null
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
@@ -192,18 +193,21 @@ rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 
 printf '6\nexample-deploy\nyes\n' |
   RATE_LIMITS='null' bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM；RPM 无法从模型目录可靠换算）' "$tmp/out"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM）' "$tmp/out"
+! grep -q 'RPM 无法从模型目录可靠换算' "$tmp/out"
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 
 printf '6\nexample-deploy\nyes\n' |
   RATE_LIMITS='[{"count":2,"renewalPeriod":60},{"count":3,"renewalPeriod":60},{"count":1000,"renewalPeriod":60}]' \
     bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q 'RPM 无法从模型目录可靠换算' "$tmp/out"
+grep -q '本次可选容量最大值：6（每 1 单位额度约为 1000 TPM）' "$tmp/out"
+! grep -q 'RPM 无法从模型目录可靠换算' "$tmp/out"
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 
 printf '6\nexample-deploy\nyes\n' |
   QUOTA_LABEL='Unknown quota units' bash ./foundry-deploy.sh >"$tmp/out" 2>"$tmp/err"
-grep -q '本次可选容量最大值：6（额度单位与 TPM/RPM 的映射未知' "$tmp/out"
+grep -qx '本次可选容量最大值：6' "$tmp/out"
+! grep -q '映射未知' "$tmp/out"
 rm "$MOCK_CREATE_ARGS" "$MOCK_CREATE_ARGS.body"
 
 printf '1\n6\nexample-deploy\nyes\n' |

@@ -124,7 +124,7 @@ rate_summary=$(jq -rn --argjson quota "$quota" --argjson sku "$sku_data" '
   ($quota.name.localizedValue // "" | ascii_downcase) as $label |
   ($sku.rateLimits // []) as $limits |
   if ($label | contains("requests per minute")) then
-    "每 1 单位额度约为 1 RPM；TPM 无可用映射"
+    "每 1 单位额度约为 1 RPM"
   elif ($label | contains("one thousand tokens per minute") or contains("tokens per minute (thousands)")) then
     ([ $limits[] | select(.count == 1000 and .renewalPeriod == 60) ] | length) as $token_limits |
     ([ $limits[] | select((.count | type) == "number" and .count > 0
@@ -137,10 +137,10 @@ rate_summary=$(jq -rn --argjson quota "$quota" --argjson sku "$sku_data" '
         "；按每 10 秒 \($request.count) 次请求限制"
        else "" end)
     else
-      "每 1 单位额度约为 1000 TPM；RPM 无法从模型目录可靠换算"
+      "每 1 单位额度约为 1000 TPM"
     end
   else
-    "额度单位与 TPM/RPM 的映射未知，请核对模型与 SKU 的限流信息"
+    ""
   end
 ') || die "无法解析模型限流信息"
 
@@ -149,7 +149,11 @@ jq -r '"订阅配额（按资源区域查询，可能跨区域共享）：\(.nam
 if [[ $(jq 'length' <<<"$allowed") -gt 0 ]]; then
   printf 'SKU capacity.allowedValues：%s。\n' "$(jq -c '.' <<<"$allowed")"
 fi
-printf '本次可选容量最大值：%s（%s）\n' "$maximum" "$rate_summary"
+if [[ -n $rate_summary ]]; then
+  printf '本次可选容量最大值：%s（%s）\n' "$maximum" "$rate_summary"
+else
+  printf '本次可选容量最大值：%s\n' "$maximum"
+fi
 
 if [[ $(jq 'length' <<<"$allowed") -gt 0 && $(jq 'length' <<<"$candidates") == 1 ]]; then
   capacity=$(jq -r '.[0]' <<<"$candidates")
